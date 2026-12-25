@@ -35,6 +35,12 @@ The world has 160 × 100 cells. A second has 60 ticks. In each tick, every ant s
 - Every fourth tick, all scents fade a little. The slider "Scent fades" sets how much.
 - The same seed always gives the same colony. The experiments use three fixed seeds.
 
+## More from the same workshop
+
+- [Tanuki-8](https://andlor81.github.io/tanuki-8/): a tiny 8-bit computer with an assembler and a debugger that runs backwards
+- [Suzumushi](https://andlor81.github.io/suzumushi/): a modular synthesizer where you can see every wave
+- [Nandemo](https://andlor81.github.io/nandemo/): logic puzzles with Nando, a gate with a red nose
+
 ## Credits
 
 Written by Claude (Anthropic).

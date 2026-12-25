@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Arinko ant colony</title>
+<meta name="claude:search" content="Arinko is an ant colony simulation that runs in the browser. Hundreds of ants follow three simple rules, and trails, roads and shortcuts appear by themselves. A person switches rules off, moves four sliders, paints food and stones, and tries six experiments with an automatic check. Green page with a sandy world, blue and pink scent trails. Also: ant colony optimisation demo, emergence simulator, pheromone trails, swarm intelligence toy.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#6cc04a,#14290b);--on:light-dark(#0d1c06,#e5f7da);--panel:light-dark(#fff,#223f15);--ink:light-dark(#14210e,#eafbe0);--soft:light-dark(#4f6146,#b0c9a2);--line:light-dark(#d5e2cd,#3d6128);--act:light-dark(#b3124f,#ff9cbd);--acton:light-dark(#fff,#3f0219);--low:light-dark(#fff,#0c1a06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font:400 40px/1.05 "Mochiy Pop One",system-ui,sans-serif;margin:0;text-wrap:balance}h2{font-size:32px}
+p{margin:0;max-width:66ch}
+.band{padding:clamp(24px,4vw,52px) max(16px,calc((100vw - 1240px)/2),4vw)}
+button,select{font:inherit;color:var(--ink);background:var(--panel);min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:6px 14px}
+button{cursor:pointer}button.go{background:var(--act);border-color:var(--act);color:var(--acton);font-weight:700}
+button[aria-pressed=true]{background:var(--act);border-color:var(--act);color:var(--acton)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+
+<style>
+#top{padding-top:clamp(18px,2.4vw,30px)}
+#top header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:14px}#top header img{width:46px;padding:3px;border-radius:10px;background:#f4dfb4;image-rendering:pixelated}
+#place{flex:1 1 200px;max-width:320px}
+.lay{display:grid;gap:16px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.lay{grid-template-columns:minmax(0,1fr) 330px}}
+#world{display:block;width:100%;aspect-ratio:1.6;border-radius:14px;touch-action:none;cursor:crosshair;box-shadow:0 4px 0 #0000002e}
+#under{margin-top:10px;justify-content:space-between}
+.side{background:var(--panel);color:var(--ink);border-radius:14px;padding:16px;display:grid;gap:16px;align-content:start}
+.side h3{margin:0 0 8px;font-size:17px}
+.sw{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;width:100%;border:0;background:none!important;color:var(--ink)!important;padding:4px 0;text-align:left}
+.sw i{width:52px;height:30px;border-radius:15px;background:var(--line);position:relative}.sw i::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:4px;left:4px;transition:left .12s;box-shadow:0 1px 2px #0006}
+.sw[aria-checked=true] i{background:var(--act)}.sw[aria-checked=true] i::after{left:26px}
+.sl{display:grid;grid-template-columns:1fr auto;font-size:15px}.sl input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--act)}
+.sl.no,.sw:disabled{opacity:.45}
+#num{font:400 34px/1 "Mochiy Pop One",system-ui,sans-serif}#chart{display:block;width:100%;height:64px;margin-top:8px}
+#brief{background:var(--panel);color:var(--ink);border-radius:12px;padding:14px 16px;margin-top:12px}#brief[hidden]{display:none}#brief p+p{margin-top:4px;font-size:15px;color:var(--soft)}#brief .row{margin-top:10px}#res{white-space:pre-line}
+#say{margin-top:10px}
+</style>
+<section class="band" id="top">
+<header><img src="favicon.svg" alt=""><h1>Arinko</h1><p>Every ant is simple. The colony isn't.</p></header>
+<div class="row"><select id="place" aria-label="Place"></select><button class="go" id="run">Pause</button><button id="again">Restart</button><button id="fast" aria-pressed="false">Fast</button><button id="scent" aria-pressed="true">Scents</button></div>
+<div id="brief" hidden><b id="bname" style="font-size:18px"></b><p id="btext"></p><p id="bhint"></p><div class="row"><button class="go" id="check">Try with three colonies</button><span id="res" role="status"></span></div></div>
+<p id="say"></p>
+<div class="lay"><div><canvas id="world" role="img" aria-label="The world of the ants, seen from above"></canvas>
+<div class="row" id="under"><div class="row" id="tools" role="group" aria-label="Paint"></div><span id="legend"></span></div></div>
+<div class="side"><div><h3>The three rules</h3><div id="rules"></div></div><div id="knobs"></div><div><h3>Crumbs in the nest</h3><span id="num">0</span> <span id="rate"></span><canvas id="chart" role="img" aria-label="Crumbs brought home over time"></canvas></div></div></div>
+</section>
+
+<style>
+#labs{background:var(--low);color:var(--ink)}
+#labs ol{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:22px 32px}
+#labs li{border-top:3px solid var(--act);padding-top:10px;display:grid;gap:8px;align-content:start}#labs b{font-size:19px}#labs li p{font-size:15px}#labs li button{justify-self:start}
+</style>
+<section class="band" id="labs"><h2>Six experiments</h2><p style="margin-top:8px">Each colony has a problem. Change its rules or its world, watch what happens, then let three colonies try it. Two of them have to make it, so luck alone won't do.</p><ol id="list"></ol></section>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 40px;margin-top:18px}.cols h3{margin:0 0 4px;font-size:18px}
+</style>
+<section class="band"><h2>How three rules make a road</h2><div class="cols">
+<div><h3>Leave a scent</h3><p>On the way out, an ant marks the ground blue: "home is this way". With a crumb, it marks pink: "food is this way". The mark gets weaker the longer the ant has been walking, so strong scent means close by.</p></div>
+<div><h3>Follow a scent</h3><p>An ant smells three spots: ahead, left and right. It turns to the strongest one. Searching ants follow pink, ants with a crumb follow blue.</p></div>
+<div><h3>Wander a little</h3><p>Without this rule, ants walk straight on and find little. With too much of it, they lose every road they had.</p></div>
+<div><h3>Where the short way comes from</h3><p>Nobody measures a path. But ants on the shorter one arrive sooner, so their scent is stronger, so more ants follow it. The choice is made by the ground, not by any ant.</p></div>
+<div><h3>Why forgetting helps</h3><p>Old scent fades. That looks like waste, until the world changes and yesterday's road leads to a stone.</p></div>
+<div><h3>What it's good for</h3><p>Computer scientists use the same idea, called ant colony optimisation, to plan routes and networks. The real ants came first, by over 100 million years.</p></div>
+</div></section>
+</main>
+
+<script src="colony.js"></script>
+<script src="worlds.js"></script>
+<script>
+{
+const { W, H, NEST, KNOBS, RULES, Colony } = Arinko, { scenes, labs, tryLab, settings } = ArinkoWorlds, $ = id => document.getElementById(id), all = [...scenes, ...labs], KEY = 'arinko';
+let st = { cur: 'meadow', solved: {} }, now, set, col, plan, running = true, fast = false, scent = true, tool = 'food', bins = [];
+const find = id => all.find(p => p.id === id) || all[0], locked = k => !!now.lock?.includes(k);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+
+function begin() { // plan is the untouched world, so that a restart brings the food back
+  col = new Colony(plan.clone(), set, 1 + Math.floor(Math.random() * 1e9)); col.gate = now.gate; bins = []; running = true;
+}
+function open(id) {
+  now = find(id); st.cur = now.id; $('place').value = now.id; plan = now.world(); set = settings(now);
+  $('say').textContent = now.text || ''; $('say').hidden = !now.text; $('brief').hidden = !now.goal;
+  if (now.goal) { $('bname').textContent = now.name; $('btext').textContent = now.brief; $('bhint').textContent = 'Hint: ' + now.hint; $('res').textContent = st.solved[now.id] ? 'Solved' : ''; }
+  const paints = now.goal ? now.stones ? [['wall', 'Stone'], ['clear', 'Remove']] : [] : [['food', 'Food'], ['wall', 'Stone'], ['clear', 'Remove']];
+  tool = paints[0]?.[0] || ''; $('tools').innerHTML = paints.length ? '<span>Paint:</span>' + paints.map(([t, n]) => `<button data-t="${t}" aria-pressed="${t === tool}">${n}</button>`).join('') : '';
+  $('world').style.cursor = tool ? 'crosshair' : 'default';
+  controls(); begin(); save();
+}
+function controls() {
+  $('rules').innerHTML = RULES.map(([k, n]) => `<button class="sw" role="switch" aria-checked="${set[k]}" data-r="${k}" ${locked(k) ? 'disabled' : ''}><i></i>${n}</button>`).join('');
+  $('knobs').innerHTML = KNOBS.map(([k, n, lo, hi, , tip]) => `<label class="sl ${locked(k) ? 'no' : ''}" title="${tip}"><span>${n}</span><b>${set[k]}</b><input type="range" id="k-${k}" data-k="${k}" min="${lo}" max="${hi}" value="${set[k]}" ${locked(k) ? 'disabled' : ''}></label>`).join('');
+}
+$('rules').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const k = b.dataset.r; set[k] = !set[k]; b.setAttribute('aria-checked', set[k]); stale(); };
+$('knobs').oninput = e => { const k = e.target.dataset.k; set[k] = +e.target.value; e.target.previousElementSibling.textContent = set[k]; stale(); };
+const stale = () => { if (now.goal) $('res').textContent = ''; };
+$('place').innerHTML = `<optgroup label="Places">${scenes.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup><optgroup label="Experiments">${labs.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`;
+$('place').onchange = e => open(e.target.value);
+$('run').onclick = () => { running = !running; };
+$('again').onclick = begin;
+$('fast').onclick = e => { fast = !fast; e.target.setAttribute('aria-pressed', fast); };
+$('scent').onclick = e => { scent = !scent; e.target.setAttribute('aria-pressed', scent); legend(); draw(); };
+$('tools').onclick = e => { if (!e.target.dataset.t) return; tool = e.target.dataset.t; $('tools').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tool)); };
+$('check').onclick = () => {
+  $('res').textContent = 'Three colonies are at work…'; $('check').disabled = true;
+  setTimeout(() => { const r = tryLab(now, set, plan); $('check').disabled = false;
+    $('res').textContent = (r.ok ? 'Solved. Well done!' : 'Not yet.') + '\n' + r.runs.map((q, i) => `Colony ${i + 1}: ${q[1]}`).join('\n');
+    if (r.ok) { st.solved[now.id] = 1; save(); list(); } }, 40);
+};
+const list = () => { $('list').innerHTML = labs.map(p => `<li><b>${p.name}</b><p>${p.brief}</p><button data-l="${p.id}">${st.solved[p.id] ? 'Solved. Open again' : 'Open experiment'}</button></li>`).join(''); };
+$('list').onclick = e => { if (e.target.dataset.l) { open(e.target.dataset.l); $('top').scrollIntoView(); } };
+const legend = () => { $('legend').innerHTML = scent ? '<b style="background:#2f7de0;color:#fff;border-radius:6px;padding:2px 8px">way home</b> <b style="background:#d42467;color:#fff;border-radius:6px;padding:2px 8px">way to food</b>' : ''; };
+
+// ---- painting: into the running world and into the plan
+let brush = null;
+const cell = e => { const r = $('world').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+function dab(e) {
+  const [x, y] = cell(e), r = tool === 'food' ? 3 : 2, n = Math.max(1, Math.ceil(Math.hypot(x - brush[0], y - brush[1])));
+  for (let i = 0; i <= n; i++) { const a = brush[0] + (x - brush[0]) * i / n, b = brush[1] + (y - brush[1]) * i / n; plan.paint(a, b, r, tool); col.world.paint(a, b, r, tool); }
+  brush = [x, y]; stale(); if (!running) draw();
+}
+$('world').addEventListener('pointerdown', e => { if (!tool) return; e.preventDefault(); $('world').setPointerCapture(e.pointerId); brush = cell(e); dab(e); });
+$('world').addEventListener('pointermove', e => { if (brush) dab(e); });
+for (const x of ['pointerup', 'pointercancel']) $('world').addEventListener(x, () => { brush = null; });
+
+// ---- picture
+const cv = $('world'), x = cv.getContext('2d'), small = document.createElement('canvas'); small.width = W; small.height = H; const sx = small.getContext('2d'), img = sx.createImageData(W, H);
+let k = 5;
+function size() { const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(cv.clientWidth * d); cv.height = Math.round(cv.width / 1.6); k = cv.width / W; const c = $('chart'); c.width = c.clientWidth * d; c.height = 64 * d; }
+function draw() {
+  const { home, trail, world, ants } = col, p = img.data;
+  for (let c = 0, i = 0; c < W * H; c++, i += 4) {
+    let r = 244, g = 223, b = 180; const grain = (c * 7919 % 13) - 6; r += grain; g += grain; b += grain;
+    if (scent) { const a = Math.min(0.75, Math.sqrt(home[c]) * 0.6), q = Math.min(0.9, Math.sqrt(trail[c]) * 1.0); r += (47 - r) * a; g += (125 - g) * a; b += (224 - b) * a; r += (212 - r) * q; g += (36 - g) * q; b += (103 - b) * q; }
+    p[i] = r; p[i + 1] = g; p[i + 2] = b; p[i + 3] = 255;
+  }
+  sx.putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(small, 0, 0, cv.width, cv.height);
+  const blob = (test, col, dy, r) => { x.fillStyle = col; x.beginPath(); for (let c = 0; c < W * H; c++) if (test[c]) { const a = (c % W + 0.5) * k, b = ((c / W | 0) + 0.5 + dy) * k; x.moveTo(a + r * k, b); x.arc(a, b, r * k, 0, 7); } x.fill(); };
+  blob(world.wall, '#4c4238', 0.7, 0.85); blob(world.wall, '#8d7f70', 0, 0.85);
+  blob(world.food, '#2f7a1f', 0.5, 0.95); blob(world.food, '#f0384f', 0, 0.8);
+  x.fillStyle = '#2b0d10'; for (let c = 0; c < W * H; c++) if (world.food[c] && c % 7 === 3 && (c / W | 0) % 3 === 1) x.fillRect((c % W + 0.3) * k, ((c / W | 0) + 0.1) * k, 0.45 * k, 0.75 * k);
+  const [nx, ny] = world.nest; x.fillStyle = '#c99a5b'; x.beginPath(); x.arc(nx * k, ny * k, (NEST + 1) * k, 0, 7); x.fill(); x.fillStyle = '#e2bb80'; x.beginPath(); x.arc((nx - 0.6) * k, (ny - 0.8) * k, NEST * 0.86 * k, 0, 7); x.fill(); x.fillStyle = '#2b1a0c'; x.beginPath(); x.ellipse(nx * k, ny * k, 2.1 * k, 1.7 * k, 0, 0, 7); x.fill();
+  x.fillStyle = '#24130a'; x.beginPath(); // each ant is three dots in a row
+  for (const a of ants) { const c = Math.cos(a.dir), s = Math.sin(a.dir); for (const [d, r] of [[-0.95, 0.62], [0, 0.4], [0.8, 0.5]]) { const u = (a.x + c * d) * k, v = (a.y + s * d) * k; x.moveTo(u + r * k, v); x.arc(u, v, r * k, 0, 7); } } x.fill();
+  x.fillStyle = '#f0384f'; x.beginPath(); for (const a of ants) if (a.load) { const u = (a.x + Math.cos(a.dir) * 1.7) * k, v = (a.y + Math.sin(a.dir) * 1.7) * k; x.moveTo(u + 0.6 * k, v); x.arc(u, v, 0.6 * k, 0, 7); } x.fill();
+}
+function stats() {
+  $('num').textContent = col.brought.toLocaleString('en'); const s = Math.floor(col.time / 60);
+  $('rate').textContent = `after ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('run').textContent = running ? 'Pause' : 'Run';
+  const c = $('chart'), q = c.getContext('2d'), n = Math.max(24, bins.length), top = Math.max(5, ...bins), w = c.width / n; q.clearRect(0, 0, c.width, c.height); q.fillStyle = getComputedStyle($('run')).backgroundColor;
+  bins.forEach((v, i) => { const h = v / top * c.height; q.fillRect(i * w, c.height - h, Math.max(1, w - 2), h); });
+}
+let last = 0, owe = 0;
+function frame(t) {
+  requestAnimationFrame(frame); const dt = Math.min(100, t - last); last = t; if (!running || document.hidden) { stats(); return; }
+  owe += dt * 0.06 * (fast ? 5 : 1); const stop = performance.now() + 24;
+  while (owe >= 1 && performance.now() < stop) {
+    owe--; if (now.event) now.event(col); const b = col.brought; col.tick(); const i = Math.floor(col.time / 300); while (bins.length <= i) bins.push(0); bins[i] += col.brought - b;
+    if (now.goal && col.time === now.seconds * 60) { running = false; const [ok, text] = now.goal(col); $('res').textContent = `Time's up: ${text}.` + (ok ? ' That would be enough. Now let three colonies prove it.' : ''); break; }
+  }
+  if (owe > 5) owe = 0; if (bins.length > 72) bins = bins.slice(-72);
+  draw(); stats();
+}
+const watch = new ResizeObserver(() => { size(); draw(); });
+function start(data) {
+  let d = data && data.st; if (!d) try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (d) st = { cur: d.cur || 'meadow', solved: d.solved || {} };
+  list(); legend(); open(st.cur); size(); watch.observe(cv);
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { col.run(30); running = false; } else if (!now.goal) { for (let t = 0; t < 600; t++) col.tick(); } // open on a colony that is already busy
+  draw(); requestAnimationFrame(t => { last = t; frame(t); });
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ st }));
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body></html>
